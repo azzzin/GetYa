@@ -7,7 +7,7 @@ for (const { route, label } of topics) {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       const stage = page.locator('.game-stage');
-      await page.goto('/');
+      await page.goto('/?typing=off');
       await expect(stage).toHaveAttribute('data-scene-id', '70:549');
       await page.getByRole('button', { name: '게임 시작' }).click();
       for (let step = 0; step < 5; step++) await page.getByRole('button', { name: '다음 장면' }).click();
@@ -50,3 +50,21 @@ for (const { route, label } of topics) {
     });
   }
 }
+
+test('ending text reveals in order and the first advance completes the current line', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/?scene=70:7523');
+  const stage = page.locator('.game-stage');
+  const hidden = stage.locator('.day-unrevealed');
+  await expect(stage).toHaveAttribute('data-typing', 'true');
+  await page.clock.pauseAt(new Date(Date.now() + 100));
+  const before = (await hidden.textContent()).length;
+  await page.clock.runFor(45);
+  expect((await hidden.textContent()).length).toBe(before - 1);
+  await page.getByRole('button', { name: '대사 전체 보기' }).click();
+  await expect(stage).toHaveAttribute('data-scene-id', '70:7523');
+  await expect(stage).toHaveAttribute('data-typing', 'false');
+  await page.getByRole('button', { name: '다음 장면' }).click();
+  await expect(stage).toHaveAttribute('data-scene-id', '70:7757');
+  await expect(stage).toHaveAttribute('data-typing', 'true');
+});

@@ -37,9 +37,64 @@ const stageScale = () => Math.min(innerWidth / WIDTH, innerHeight / HEIGHT);
 const position = ([left, top, width, height]) => ({ left, top, width, height });
 const url = file => assetUrl(file.startsWith('/') ? file : `/assets/day-one/${file}`);
 
+function useEndingReveal(id, scene) {
+  const [progress, setProgress] = useState({ id, count: 0 });
+  const enabled = new URLSearchParams(location.search).get('typing') !== 'off'
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const total = enabled && scene.kind === 'ending' ? Array.from(scene.line?.text ?? '').length : 0;
+  const count = progress.id === id ? progress.count : 0;
+  const typing = count < total;
+
+  useEffect(() => setProgress({ id, count: 0 }), [id]);
+  useEffect(() => {
+    if (!typing) return;
+    const timer = setInterval(() => setProgress(previous => ({
+      id,
+      count: Math.min(total, previous.id === id ? previous.count + 1 : 1),
+    })), 45);
+    return () => clearInterval(timer);
+  }, [id, total, typing]);
+
+  return { typing, visible: typing ? count : undefined, finish: () => setProgress({ id, count: total }) };
+}
+
 function Art({ file, box, className = '', id, style }) {
   return <img src={url(file)} alt="" draggable={false} className={`day-art ${className}`}
     style={style ?? (box && position(box))} data-node-id={id} />;
+}
+
+function InteractiveNya({ art }) {
+  const sprite = useRef(null);
+  const clicks = useRef(0);
+  const reset = useRef(null);
+  const [delighted, setDelighted] = useState(false);
+
+  useEffect(() => () => clearTimeout(reset.current), []);
+
+  const react = () => {
+    if (reset.current !== null) return;
+    clicks.current += 1;
+    const bounce = sprite.current.getAnimations().find(animation => animation.animationName === 'nya-bounce-in');
+    if (bounce) {
+      bounce.currentTime = 0;
+      bounce.play();
+    }
+    if (clicks.current < 5) return;
+    setDelighted(true);
+    reset.current = setTimeout(() => {
+      clicks.current = 0;
+      reset.current = null;
+      setDelighted(false);
+    }, 2000);
+  };
+
+  return <button type="button" className="day-nya" style={position(art.box)}
+    aria-label="냐냐" onClick={react}>
+    <span ref={sprite} className="day-nya-sprite nya-entrance">
+      <Art file={art.file} id={art.id} className={delighted ? 'day-nya-hidden' : ''} />
+      <Art file="nya-delighted.png" className={`day-nya-delighted${delighted ? '' : ' day-nya-hidden'}`} />
+    </span>
+  </button>;
 }
 
 function Header({ home, sound }) {
@@ -53,7 +108,7 @@ function Header({ home, sound }) {
   </header>;
 }
 
-function FittedText({ children, size, className, style, id }) {
+function FittedText({ children, size, className, style, id, visible }) {
   const frame = useRef(null);
   const text = useRef(null);
   useLayoutEffect(() => {
@@ -74,30 +129,39 @@ function FittedText({ children, size, className, style, id }) {
   }, [children, size]);
 
   return <span ref={frame} className={className} style={style} data-node-id={id}>
-    <span ref={text} className="day-fitted-content" style={{ fontSize: size }}>{children}</span>
+    {visible != null && <span className="sr-only">{children}</span>}
+    <span ref={text} className="day-fitted-content" style={{ fontSize: size }}
+      aria-hidden={visible != null || undefined}>
+      {visible == null ? children : <>
+        {Array.from(children).slice(0, visible).join('')}
+        <span className="day-unrevealed">{Array.from(children).slice(visible).join('')}</span>
+      </>}
+    </span>
   </span>;
 }
 
-function Text({ line, grouped = false }) {
+function Text({ line, grouped = false, visible }) {
   const { id, text, box, size, align, bold } = line;
   return <FittedText className={grouped ? 'day-text day-monologue-text' : 'day-text'} style={{ ...(grouped ? {} : position(box)),
-    textAlign: align, fontWeight: bold ? 700 : 400 }} id={id} size={size}>{text}</FittedText>;
+    textAlign: align, fontWeight: bold ? 700 : 400 }} id={id} size={size} visible={visible}>{text}</FittedText>;
 }
 
 function usesMonologuePanel(scene) {
   return scene.bubble?.file === '3ea94bdce83ccedc.svg';
 }
 
-function Monologue({ scene, canAdvance }) {
+function Monologue({ scene, canAdvance, visible }) {
   return <div className="day-monologue" style={position(scene.bubble.box)}>
-    <Text line={scene.line} grouped />
+    <Text line={scene.line} grouped visible={visible} />
     {canAdvance && <span aria-hidden="true" className="pixel-next-arrow day-next-arrow day-monologue-arrow" />}
   </div>;
 }
 
 function Start({ scene, nickname, setNickname, begin }) {
   return <>
-    {scene.decorations.map(art => <Art key={art.id} {...art} />)}
+    {scene.decorations.map(art => art.id === '70:569'
+      ? <InteractiveNya key={art.id} art={art} />
+      : <Art key={art.id} {...art} />)}
     <Art file={assets.introBubble} box={[1511, 508, 239, 139]} className="day-start-hi" />
     <span className="day-start-greeting">Hi!</span>
     <form onSubmit={event => {
@@ -138,7 +202,7 @@ function Tutorial({ scene, choose }) {
       <p>{before}<strong>{emphasized}</strong>{after}</p>
       {lines.map(line => <p key={line}>{line}</p>)}
     </div>
-    <Art {...scene.mascot} />
+    <InteractiveNya art={scene.mascot} />
     {topics.map((topic, i) => {
       const door = scene.doors[i];
       return <button key={topic.route} type="button" className="day-door image-button"
@@ -156,7 +220,7 @@ function Tutorial({ scene, choose }) {
   </>;
 }
 
-function StoryScene({ scene, onChoice, canAdvance }) {
+function StoryScene({ scene, onChoice, canAdvance, visible }) {
   const picture = scene.picture;
   const strokeStyle = picture?.stroke ? {
     ...position(picture.box),
@@ -170,11 +234,13 @@ function StoryScene({ scene, onChoice, canAdvance }) {
       <Art {...picture} style={strokeStyle} />
     </>}
     {scene.time && <div className="day-clock"><Art file={assets.clock} /><span>{scene.time}</span></div>}
-    {scene.mascot && <Art {...scene.mascot} />}
+    {scene.mascot && (scene.kind === 'ending' || ['7efc6ac25cce914d.svg', '052aa63a043d6ee3.svg'].includes(scene.mascot.file)
+      ? <Art {...scene.mascot} />
+      : <InteractiveNya art={scene.mascot} />)}
     {scene.bubble && <Art {...scene.bubble} />}
     {scene.line && (usesMonologuePanel(scene)
-      ? <Monologue scene={scene} canAdvance={canAdvance} />
-      : <Text line={scene.line} />)}
+      ? <Monologue scene={scene} canAdvance={canAdvance} visible={visible} />
+      : <Text line={scene.line} visible={visible} />)}
     {scene.choices && <div className="day-choices" role="group" aria-label="선택지">
       {scene.choices.map(choice => <button key={choice.id} type="button" className="day-choice"
         style={position(choice.box)} data-choice-type={choice.type}
@@ -280,7 +346,12 @@ export default function DayOne() {
     setTier(result);
     move(endingStart(route, result));
   };
+  const reveal = useEndingReveal(id, scene);
   const canAdvance = scene.next != null && !scene.choices && !['start', 'topics'].includes(scene.kind);
+  const advance = () => {
+    if (reveal.typing) reveal.finish();
+    else move(scene.next);
+  };
   const isLast = scene.kind === 'ending' && !scene.next;
   const marker = scene.arrowBox ?? [1498, 955, 36, 31];
   const sound = enabled => {
@@ -289,9 +360,9 @@ export default function DayOne() {
     if (enabled) audio.current?.start();
   };
   const handleKey = event => {
-    if (event.target !== stage.current || event.repeat || !['Enter', ' '].includes(event.key) || !canAdvance) return;
+    if (event.target !== stage.current || event.repeat || !['Enter', ' '].includes(event.key) || !(canAdvance || reveal.typing)) return;
     event.preventDefault();
-    move(scene.next);
+    advance();
   };
 
   if (review) return <Suspense fallback={null}>
@@ -302,7 +373,7 @@ export default function DayOne() {
     <div className="stage-wrapper" style={{ width: WIDTH * scale, height: HEIGHT * scale }}>
       <section ref={stage} className="game-stage" tabIndex={-1} style={{ transform: `scale(${scale})` }}
         data-scene-id={`70:${id}`} data-route={route} data-ending={scene.kind === 'ending' ? tier : undefined}
-        aria-label={scene.title} onKeyDown={handleKey}>
+        data-typing={reveal.typing} aria-label={scene.title} onKeyDown={handleKey}>
         <div className="visual-layers" key={id}>
           <Art {...scene.background} />
           {scene.kind === 'start' && <Start scene={scene} nickname={nickname} setNickname={setNickname}
@@ -310,13 +381,13 @@ export default function DayOne() {
           {scene.kind === 'topics' && <Tutorial scene={scene} choose={chooseTopic} />}
           {scene.kind === 'summary' && <Summary totals={totals} replay={replay} showEnding={showEnding} />}
           {['opening', 'dialogue', 'choice', 'ending'].includes(scene.kind) &&
-            <StoryScene scene={scene} onChoice={choose} canAdvance={canAdvance} />}
-          {isLast && <>
+            <StoryScene scene={scene} onChoice={choose} canAdvance={canAdvance} visible={reveal.visible} />}
+          {isLast && !reveal.typing && <>
             <ArtButton box={[687, 970, 260, 90]} onClick={replay}>다시 하기</ArtButton>
             <ArtButton box={[973, 970, 260, 90]} onClick={() => setReview(true)}>후기 남기기</ArtButton>
           </>}
-          {canAdvance && <button type="button" className="day-advance" aria-label="다음 장면"
-            onClick={() => move(scene.next)}>
+          {(canAdvance || reveal.typing) && <button type="button" className="day-advance"
+            aria-label={reveal.typing ? '대사 전체 보기' : '다음 장면'} onClick={advance}>
             {scene.line && !usesMonologuePanel(scene) &&
               <span aria-hidden="true" className="pixel-next-arrow day-next-arrow" style={position(marker)} />}
           </button>}
