@@ -14,6 +14,9 @@ const music = {
   ...settings.audio,
   bgm: '/audio/pudding-pogo.mp3',
   endingBgm: '/audio/berry-bounce.mp3',
+  effectVolume: 0.30,
+  effects: Object.fromEntries(['start', 'advance', 'choice', 'nya', 'delighted', 'ending']
+    .map(name => [name, `/audio/sfx/${name}.wav`])),
 };
 const WIDTH = 1920;
 const HEIGHT = 1080;
@@ -63,7 +66,7 @@ function Art({ file, box, className = '', id, style }) {
     style={style ?? (box && position(box))} data-node-id={id} />;
 }
 
-function InteractiveNya({ art }) {
+function InteractiveNya({ art, playEffect }) {
   const sprite = useRef(null);
   const clicks = useRef(0);
   const reset = useRef(null);
@@ -79,6 +82,7 @@ function InteractiveNya({ art }) {
       bounce.currentTime = 0;
       bounce.play();
     }
+    playEffect(clicks.current === 5 ? 'delighted' : 'nya');
     if (clicks.current < 5) return;
     setDelighted(true);
     reset.current = setTimeout(() => {
@@ -157,10 +161,10 @@ function Monologue({ scene, canAdvance, visible }) {
   </div>;
 }
 
-function Start({ scene, nickname, setNickname, begin }) {
+function Start({ scene, nickname, setNickname, begin, playEffect }) {
   return <>
     {scene.decorations.map(art => art.id === '70:569'
-      ? <InteractiveNya key={art.id} art={art} />
+      ? <InteractiveNya key={art.id} art={art} playEffect={playEffect} />
       : <Art key={art.id} {...art} />)}
     <Art file={assets.introBubble} box={[1511, 508, 239, 139]} className="day-start-hi" />
     <span className="day-start-greeting">Hi!</span>
@@ -192,7 +196,7 @@ function PlayerField({ label, ...input }) {
   </label>;
 }
 
-function Tutorial({ scene, choose }) {
+function Tutorial({ scene, choose, playEffect }) {
   const [greeting, ...lines] = scene.line.text.split('\n');
   const emphasized = '외계인 냐냐';
   const [before, after] = greeting.split(emphasized);
@@ -202,7 +206,7 @@ function Tutorial({ scene, choose }) {
       <p>{before}<strong>{emphasized}</strong>{after}</p>
       {lines.map(line => <p key={line}>{line}</p>)}
     </div>
-    <InteractiveNya art={scene.mascot} />
+    <InteractiveNya art={scene.mascot} playEffect={playEffect} />
     {topics.map((topic, i) => {
       const door = scene.doors[i];
       return <button key={topic.route} type="button" className="day-door image-button"
@@ -220,7 +224,7 @@ function Tutorial({ scene, choose }) {
   </>;
 }
 
-function StoryScene({ scene, onChoice, canAdvance, visible }) {
+function StoryScene({ scene, onChoice, canAdvance, visible, playEffect }) {
   const picture = scene.picture;
   const strokeStyle = picture?.stroke ? {
     ...position(picture.box),
@@ -236,7 +240,7 @@ function StoryScene({ scene, onChoice, canAdvance, visible }) {
     {scene.time && <div className="day-clock"><Art file={assets.clock} /><span>{scene.time}</span></div>}
     {scene.mascot && (scene.kind === 'ending' || ['7efc6ac25cce914d.svg', '052aa63a043d6ee3.svg'].includes(scene.mascot.file)
       ? <Art {...scene.mascot} />
-      : <InteractiveNya art={scene.mascot} />)}
+      : <InteractiveNya art={scene.mascot} playEffect={playEffect} />)}
     {scene.bubble && <Art {...scene.bubble} />}
     {scene.line && (usesMonologuePanel(scene)
       ? <Monologue scene={scene} canAdvance={canAdvance} visible={visible} />
@@ -328,28 +332,32 @@ export default function DayOne() {
     return () => clearTimeout(timer);
   }, [scene, automatic]);
 
-  const move = target => {
+  const playEffect = name => audio.current?.effect(name);
+  const move = (target, effect = 'advance') => {
     if (!target) return;
     audio.current?.setEnding(scenes[target].kind === 'ending');
-    audio.current?.click();
+    playEffect(effect);
     setId(target);
   };
   const replay = () => { setReview(false); setChoices([]); move(TOPICS); };
   const home = () => { setReview(false); setNickname(''); setChoices([]); move(START); };
-  const chooseTopic = topic => { setRoute(topic.route); setChoices([]); move(topic.next); };
+  const chooseTopic = topic => { setRoute(topic.route); setChoices([]); move(topic.next, 'choice'); };
   const choose = (choice, next) => {
     if (choice.type) setChoices(current => [...current, choice.type]);
-    move(choice.next ?? next);
+    move(choice.next ?? next, 'choice');
   };
   const showEnding = () => {
     const result = endingTier(route, totals.delegate);
     setTier(result);
-    move(endingStart(route, result));
+    move(endingStart(route, result), 'ending');
   };
   const reveal = useEndingReveal(id, scene);
   const canAdvance = scene.next != null && !scene.choices && !['start', 'topics'].includes(scene.kind);
   const advance = () => {
-    if (reveal.typing) reveal.finish();
+    if (reveal.typing) {
+      playEffect('advance');
+      reveal.finish();
+    }
     else move(scene.next);
   };
   const isLast = scene.kind === 'ending' && !scene.next;
@@ -376,12 +384,12 @@ export default function DayOne() {
         data-typing={reveal.typing} aria-label={scene.title} onKeyDown={handleKey}>
         <div className="visual-layers" key={id}>
           <Art {...scene.background} />
-          {scene.kind === 'start' && <Start scene={scene} nickname={nickname} setNickname={setNickname}
-            begin={() => { audio.current?.start(); move(scene.next); }} />}
-          {scene.kind === 'topics' && <Tutorial scene={scene} choose={chooseTopic} />}
+          {scene.kind === 'start' && <Start scene={scene} nickname={nickname} setNickname={setNickname} playEffect={playEffect}
+            begin={() => { audio.current?.start(); move(scene.next, 'start'); }} />}
+          {scene.kind === 'topics' && <Tutorial scene={scene} choose={chooseTopic} playEffect={playEffect} />}
           {scene.kind === 'summary' && <Summary totals={totals} replay={replay} showEnding={showEnding} />}
           {['opening', 'dialogue', 'choice', 'ending'].includes(scene.kind) &&
-            <StoryScene scene={scene} onChoice={choose} canAdvance={canAdvance} visible={reveal.visible} />}
+            <StoryScene scene={scene} onChoice={choose} canAdvance={canAdvance} visible={reveal.visible} playEffect={playEffect} />}
           {isLast && !reveal.typing && <>
             <ArtButton box={[687, 970, 260, 90]} onClick={replay}>다시 하기</ArtButton>
             <ArtButton box={[973, 970, 260, 90]} onClick={() => setReview(true)}>후기 남기기</ArtButton>
