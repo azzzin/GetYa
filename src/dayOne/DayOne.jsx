@@ -157,10 +157,17 @@ function Tutorial({ scene, choose }) {
 }
 
 function StoryScene({ scene, onChoice, canAdvance }) {
+  const picture = scene.picture;
+  const strokeStyle = picture?.stroke ? {
+    ...position(picture.box),
+    outline: `${picture.stroke}px solid #000`,
+    outlineOffset: picture.strokeAlignment === 'INSIDE' ? -picture.stroke : 0,
+    objectFit: 'cover',
+  } : undefined;
   return <>
-    {scene.picture && <>
-      {scene.picture.box[2] < WIDTH && <Art file={assets.pictureFrame} box={[506, 154, 908, 510]} />}
-      <Art {...scene.picture} />
+    {picture && <>
+      {picture.box[2] < WIDTH && <Art file={assets.pictureFrame} box={[506, 154, 908, 510]} />}
+      <Art {...picture} style={strokeStyle} />
     </>}
     {scene.time && <div className="day-clock"><Art file={assets.clock} /><span>{scene.time}</span></div>}
     {scene.mascot && <Art {...scene.mascot} />}
