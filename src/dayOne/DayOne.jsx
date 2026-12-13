@@ -105,15 +105,27 @@ function Start({ scene, nickname, setNickname, begin }) {
       event.currentTarget.elements.password.value = '';
       begin();
     }}>
-      <label className="day-login-field">Username<input autoComplete="off" value={nickname}
-        maxLength={20} placeholder="이름" onChange={event => setNickname(event.target.value)} /></label>
-      <label className="day-login-field">Pw<input name="password" type="password" autoComplete="off" placeholder="패스워드" /></label>
-      <p className="day-login-note">이름은 후기에 표시할 수 있습니다. 패스워드는 저장되지 않습니다.</p>
+      <PlayerField label="Username" autoComplete="off" value={nickname}
+        maxLength={20} placeholder="이름" onChange={event => setNickname(event.target.value)} />
+      <PlayerField label="Pw" name="password" type="password" maxLength={64}
+        autoComplete="off" placeholder="패스워드" />
+      <p className="day-login-note">유저네임은 후기 작성자 이름으로 쓰입니다. 실제 비밀번호는 입력하지 마세요.</p>
       <button className="day-start-button image-button" type="submit" aria-label="게임 시작">
-      <Art file="/assets/683db1b4-6389-4bdc-a13f-86f465e2dc27.png" />
+        <Art file="/assets/683db1b4-6389-4bdc-a13f-86f465e2dc27.png" />
       </button>
     </form>
   </>;
+}
+
+function PlayerField({ label, ...input }) {
+  return <label className="day-login-field">
+    <Art file="/assets/2e9d3033-31e8-4dff-a684-6f8ee827caf8.png" className="day-login-label-art" />
+    <span className="day-login-label">{label}</span>
+    <span className="day-login-input-art">
+      <Art file="/assets/e7b34e69-8d74-4ca5-8592-79600e0e8063.png" />
+    </span>
+    <input {...input} />
+  </label>;
 }
 
 function Tutorial({ scene, choose }) {
