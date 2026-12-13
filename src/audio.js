@@ -3,13 +3,14 @@ import { assetUrl } from './assetUrl.js';
 export function createGameAudio(config, report) {
   let bgm;
   let click;
+  let track = config.bgm;
   let enabled = Boolean(config.bgm || config.click);
   let started = false;
   const configured = Boolean(config.bgm || config.click);
 
   function prepare() {
-    if (config.bgm && !bgm) {
-      bgm = new Audio(assetUrl(config.bgm));
+    if (track && !bgm) {
+      bgm = new Audio(assetUrl(track));
       bgm.loop = true;
       bgm.volume = config.bgmVolume;
       bgm.addEventListener('error', () => report('배경음악 파일을 불러오지 못했습니다.'));
@@ -24,7 +25,9 @@ export function createGameAudio(config, report) {
   async function playBgm() {
     if (!enabled || !started || !bgm || document.hidden) return;
     try { await bgm.play(); }
-    catch { report('소리 켜기를 누르면 배경음악을 다시 재생합니다.'); }
+    catch (error) {
+      if (error.name !== 'AbortError') report('소리 켜기를 누르면 배경음악을 다시 재생합니다.');
+    }
   }
 
   function visibilityChanged() {
@@ -38,6 +41,16 @@ export function createGameAudio(config, report) {
       prepare();
       started = true;
       void playBgm();
+    },
+    setEnding(ending) {
+      const next = ending && config.endingBgm ? config.endingBgm : config.bgm;
+      if (next === track) return;
+      track = next;
+      if (bgm) {
+        bgm.pause();
+        bgm.src = assetUrl(track);
+        void playBgm();
+      }
     },
     setEnabled(value) {
       if (!configured) {

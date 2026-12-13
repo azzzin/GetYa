@@ -1,0 +1,310 @@
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { assetUrl } from '../assetUrl.js';
+import { createGameAudio } from '../audio.js';
+import { alignedDoorImage } from '../data/doorStates.js';
+import { settings } from '../data/settings.js';
+import {
+  START, TOPICS, SUMMARY, choiceTypes, endingStart, endingTier,
+  reviewRoute, scenes, summarize, topics,
+} from './story.js';
+import './dayOne.css';
+
+const ReviewGame = lazy(() => import('../final/FinalGame.jsx'));
+const music = {
+  ...settings.audio,
+  bgm: '/audio/pudding-pogo.mp3',
+  endingBgm: '/audio/berry-bounce.mp3',
+};
+const WIDTH = 1920;
+const HEIGHT = 1080;
+const assets = {
+  logo: '/assets/05182575-0f12-41fb-959d-3483894a0c15.svg',
+  logoDetail: '/assets/0a8a2850-38a7-455c-9013-652359d94eb9.svg',
+  home: '/assets/026c17df-08c4-432e-819e-9fdb8a1dff81.png',
+  sound: '/assets/049c7d4d-c5bc-4ed1-93b7-ebdfedbf8b90.png',
+  mute: '/assets/0712b2fd-a86a-425b-a686-9a37726dfeac.png',
+  clock: '99375dd204c0cbeb.svg',
+  pictureFrame: '209afc7a94740746.svg',
+  resultTitle: '43165e35b6edf675.svg',
+  resultPanel: 'dc33dc6affcffa0d.svg',
+  resultButton: 'fde51fc9d7d9c172.svg',
+  doorLabel: '/assets/d81fcd2c-f860-4d53-b59c-f8d26a963dfd.png',
+  doorClosed: '/assets/33dea9ce-f866-42c5-a391-67e14772f796.png',
+  doorOpen: '/assets/987c9697-34df-47b7-868f-5643ee0dc192.png',
+  introBubble: '/assets/1ac86989-b685-4797-9ff0-bfe870aa1b59.png',
+};
+const stageScale = () => Math.min(innerWidth / WIDTH, innerHeight / HEIGHT);
+const position = ([left, top, width, height]) => ({ left, top, width, height });
+const url = file => assetUrl(file.startsWith('/') ? file : `/assets/day-one/${file}`);
+
+function Art({ file, box, className = '', id, style }) {
+  return <img src={url(file)} alt="" draggable={false} className={`day-art ${className}`}
+    style={style ?? (box && position(box))} data-node-id={id} />;
+}
+
+function Header({ home, sound }) {
+  return <header className="day-header">
+    <Art file={assets.logo} box={[40, 23, 234, 42.385]} />
+    <Art file={assets.logoDetail} box={[52, 31, 211, 34]} />
+    {[['처음으로', assets.home, 1679, home], ['소리 켜기', assets.sound, 1751, () => sound(true)],
+      ['소리 끄기', assets.mute, 1824, () => sound(false)]].map(([label, file, left, action]) =>
+      <button key={label} type="button" className="day-control image-button" style={{ left }}
+        aria-label={label} onClick={action}><Art file={file} /></button>)}
+  </header>;
+}
+
+function FittedText({ children, size, className, style, id }) {
+  const frame = useRef(null);
+  const text = useRef(null);
+  useLayoutEffect(() => {
+    let active = true;
+    const fit = () => {
+      if (!active) return;
+      const element = text.current;
+      const bounds = frame.current;
+      element.style.fontSize = `${size}px`;
+      for (let fitted = size; fitted > 16 &&
+        (element.scrollHeight > bounds.clientHeight || element.scrollWidth > bounds.clientWidth); fitted--) {
+        element.style.fontSize = `${fitted - 1}px`;
+      }
+    };
+    fit();
+    document.fonts.ready.then(fit);
+    return () => { active = false; };
+  }, [children, size]);
+
+  return <span ref={frame} className={className} style={style} data-node-id={id}>
+    <span ref={text} className="day-fitted-content" style={{ fontSize: size }}>{children}</span>
+  </span>;
+}
+
+function Text({ line, grouped = false }) {
+  const { id, text, box, size, align, bold } = line;
+  return <FittedText className={grouped ? 'day-text day-monologue-text' : 'day-text'} style={{ ...(grouped ? {} : position(box)),
+    textAlign: align, fontWeight: bold ? 700 : 400 }} id={id} size={size}>{text}</FittedText>;
+}
+
+function usesMonologuePanel(scene) {
+  return scene.bubble?.file === '3ea94bdce83ccedc.svg';
+}
+
+function Monologue({ scene, canAdvance }) {
+  return <div className="day-monologue" style={position(scene.bubble.box)}>
+    <Text line={scene.line} grouped />
+    {canAdvance && <span aria-hidden="true" className="pixel-next-arrow day-next-arrow day-monologue-arrow" />}
+  </div>;
+}
+
+function Start({ scene, nickname, setNickname, begin }) {
+  return <>
+    {scene.decorations.map(art => <Art key={art.id} {...art} />)}
+    <Art file={assets.introBubble} box={[1511, 508, 239, 139]} className="day-start-hi" />
+    <span className="day-start-greeting">Hi!</span>
+    <form onSubmit={event => {
+      event.preventDefault();
+      event.currentTarget.elements.password.value = '';
+      begin();
+    }}>
+      <label className="day-login-field">Username<input autoComplete="off" value={nickname}
+        maxLength={20} placeholder="이름" onChange={event => setNickname(event.target.value)} /></label>
+      <label className="day-login-field">Pw<input name="password" type="password" autoComplete="off" placeholder="패스워드" /></label>
+      <p className="day-login-note">이름은 후기에 표시할 수 있습니다. 패스워드는 저장되지 않습니다.</p>
+      <button className="day-start-button image-button" type="submit" aria-label="게임 시작">
+      <Art file="/assets/683db1b4-6389-4bdc-a13f-86f465e2dc27.png" />
+      </button>
+    </form>
+  </>;
+}
+
+function Tutorial({ scene, choose }) {
+  const [greeting, ...lines] = scene.line.text.split('\n');
+  const emphasized = '외계인 냐냐';
+  const [before, after] = greeting.split(emphasized);
+  return <>
+    <Art {...scene.bubble} />
+    <div className="day-tutorial-lines" style={position(scene.line.box)} data-node-id={scene.line.id}>
+      <p>{before}<strong>{emphasized}</strong>{after}</p>
+      {lines.map(line => <p key={line}>{line}</p>)}
+    </div>
+    <Art {...scene.mascot} />
+    {topics.map((topic, i) => {
+      const door = scene.doors[i];
+      return <button key={topic.route} type="button" className="day-door image-button"
+        style={position(door.box)} onClick={() => choose(topic)}>
+        <Art file={door.file} box={door.artBox} className="day-door-closed" />
+        <Art file={assets.doorOpen} style={alignedDoorImage({
+          closed: assets.doorClosed, open: assets.doorOpen, rect: door.artBox,
+        }, true)} className="day-door-open" />
+        <span className="day-door-caption" style={position(door.labelBox)}>
+          <Art file={assets.doorLabel} />
+          <span>{topic.label}</span>
+        </span>
+      </button>;
+    })}
+  </>;
+}
+
+function StoryScene({ scene, onChoice, canAdvance }) {
+  return <>
+    {scene.picture && <>
+      {scene.picture.box[2] < WIDTH && <Art file={assets.pictureFrame} box={[506, 154, 908, 510]} />}
+      <Art {...scene.picture} />
+    </>}
+    {scene.time && <div className="day-clock"><Art file={assets.clock} /><span>{scene.time}</span></div>}
+    {scene.mascot && <Art {...scene.mascot} />}
+    {scene.bubble && <Art {...scene.bubble} />}
+    {scene.line && (usesMonologuePanel(scene)
+      ? <Monologue scene={scene} canAdvance={canAdvance} />
+      : <Text line={scene.line} />)}
+    {scene.choices && <div className="day-choices" role="group" aria-label="선택지">
+      {scene.choices.map(choice => <button key={choice.id} type="button" className="day-choice"
+        style={position(choice.box)} data-choice-type={choice.type}
+        onClick={() => onChoice(choice, scene.next)}>
+        <Art file={choice.file} />
+        <FittedText className="day-choice-text" size={choice.size}>{choice.text}</FittedText>
+      </button>)}
+    </div>}
+  </>;
+}
+
+function ArtButton({ children, box, onClick }) {
+  return <button type="button" className="day-art-button image-button" style={position(box)} onClick={onClick}>
+    <Art file={assets.resultButton} /><span>{children}</span>
+  </button>;
+}
+
+function Summary({ totals, replay, showEnding }) {
+  return <>
+    <div className="day-result-title">
+      <Art file={assets.resultTitle} />
+      <h1>오늘의 선택 기록</h1>
+    </div>
+    <Art file={assets.resultPanel} box={[349, 366, 1220, 348]} />
+    <Art file="31894dbb1602525c.svg" box={[743, 538, 94, 5]} className="day-result-divider" />
+    <Art file="31894dbb1602525c.svg" box={[1083, 538, 94, 5]} className="day-result-divider" />
+    <dl className="day-totals">
+      {Object.entries(choiceTypes).map(([type, label]) =>
+        <div key={type} data-choice-total={type}><dt>{label}</dt><dd>{totals[type]}회</dd></div>)}
+    </dl>
+    <ArtButton box={[705, 894, 240, 95]} onClick={replay}>다시 하기</ArtButton>
+    <ArtButton box={[972, 894, 240, 95]} onClick={showEnding}>엔딩 보기</ArtButton>
+  </>;
+}
+
+function initialFrame() {
+  const raw = new URLSearchParams(location.search).get('scene') ?? '';
+  const id = Number(raw.replace(/^70:/, ''));
+  return scenes[id] ? id : START;
+}
+
+export default function DayOne() {
+  const [id, setId] = useState(initialFrame);
+  const [route, setRoute] = useState(() => reviewRoute(id).route ?? 'career');
+  const [tier, setTier] = useState(() => reviewRoute(id).tier ?? 'low');
+  const [scale, setScale] = useState(stageScale);
+  const [nickname, setNickname] = useState('');
+  const [review, setReview] = useState(false);
+  const [choices, setChoices] = useState([]);
+  const [notice, setNotice] = useState('');
+  const stage = useRef(null);
+  const audio = useRef(null);
+  const scene = scenes[id];
+  const totals = summarize(choices);
+  const automatic = scene.delay;
+
+  useEffect(() => {
+    const resize = () => setScale(stageScale());
+    addEventListener('resize', resize);
+    return () => removeEventListener('resize', resize);
+  }, []);
+  useEffect(() => {
+    const player = createGameAudio(music, setNotice);
+    audio.current = player;
+    return () => player.dispose();
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 3600);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    stage.current?.focus({ preventScroll: true });
+    document.title = `Get-Ya! · ${scene.time ?? scene.title}`;
+    const following = scenes[scene.next];
+    const ending = id === SUMMARY ? scenes[endingStart(route, endingTier(route, totals.delegate))] : null;
+    const upcoming = ending ?? following;
+    for (const art of [upcoming?.background, upcoming?.picture, upcoming?.mascot, upcoming?.bubble]) {
+      if (art) new Image().src = url(art.file);
+    }
+  }, [id, route, scene, totals.delegate]);
+  useEffect(() => {
+    if (!automatic) return;
+    const timer = setTimeout(() => setId(scene.next), automatic);
+    return () => clearTimeout(timer);
+  }, [scene, automatic]);
+
+  const move = target => {
+    if (!target) return;
+    audio.current?.setEnding(scenes[target].kind === 'ending');
+    audio.current?.click();
+    setId(target);
+  };
+  const replay = () => { setReview(false); setChoices([]); move(TOPICS); };
+  const home = () => { setReview(false); setNickname(''); setChoices([]); move(START); };
+  const chooseTopic = topic => { setRoute(topic.route); setChoices([]); move(topic.next); };
+  const choose = (choice, next) => {
+    if (choice.type) setChoices(current => [...current, choice.type]);
+    move(choice.next ?? next);
+  };
+  const showEnding = () => {
+    const result = endingTier(route, totals.delegate);
+    setTier(result);
+    move(endingStart(route, result));
+  };
+  const canAdvance = scene.next != null && !scene.choices && !['start', 'topics'].includes(scene.kind);
+  const isLast = scene.kind === 'ending' && !scene.next;
+  const marker = scene.arrowBox ?? [1498, 955, 36, 31];
+  const sound = enabled => {
+    audio.current?.setEnding(scene.kind === 'ending');
+    audio.current?.setEnabled(enabled);
+    if (enabled) audio.current?.start();
+  };
+  const handleKey = event => {
+    if (event.target !== stage.current || event.repeat || !['Enter', ' '].includes(event.key) || !canAdvance) return;
+    event.preventDefault();
+    move(scene.next);
+  };
+
+  if (review) return <Suspense fallback={null}>
+    <ReviewGame entry="32:905" playerName={nickname} exitReview={toStart => toStart ? home() : replay()} />
+  </Suspense>;
+
+  return <main className="game-shell final-game day-game">
+    <div className="stage-wrapper" style={{ width: WIDTH * scale, height: HEIGHT * scale }}>
+      <section ref={stage} className="game-stage" tabIndex={-1} style={{ transform: `scale(${scale})` }}
+        data-scene-id={`70:${id}`} data-route={route} data-ending={scene.kind === 'ending' ? tier : undefined}
+        aria-label={scene.title} onKeyDown={handleKey}>
+        <div className="visual-layers" key={id}>
+          <Art {...scene.background} />
+          {scene.kind === 'start' && <Start scene={scene} nickname={nickname} setNickname={setNickname}
+            begin={() => { audio.current?.start(); move(scene.next); }} />}
+          {scene.kind === 'topics' && <Tutorial scene={scene} choose={chooseTopic} />}
+          {scene.kind === 'summary' && <Summary totals={totals} replay={replay} showEnding={showEnding} />}
+          {['opening', 'dialogue', 'choice', 'ending'].includes(scene.kind) &&
+            <StoryScene scene={scene} onChoice={choose} canAdvance={canAdvance} />}
+          {isLast && <>
+            <ArtButton box={[687, 970, 260, 90]} onClick={replay}>다시 하기</ArtButton>
+            <ArtButton box={[973, 970, 260, 90]} onClick={() => setReview(true)}>후기 남기기</ArtButton>
+          </>}
+          {canAdvance && <button type="button" className="day-advance" aria-label="다음 장면"
+            onClick={() => move(scene.next)}>
+            {scene.line && !usesMonologuePanel(scene) &&
+              <span aria-hidden="true" className="pixel-next-arrow day-next-arrow" style={position(marker)} />}
+          </button>}
+        </div>
+        {scene.header !== false && <Header home={home} sound={sound} />}
+      </section>
+    </div>
+    {notice && <div className="notice" role="status">{notice}</div>}
+  </main>;
+}

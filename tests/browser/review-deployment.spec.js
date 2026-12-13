@@ -34,7 +34,7 @@ test('production build plays from the public URL and does not persist review res
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(origin + '?version=mvp');
     await expect(page.locator('.game-stage')).toHaveAttribute('data-scene-id', '1:295');
-    await page.goto(origin + '?typing=off');
+    await page.goto(origin + '?version=prototype&typing=off');
     await expect(page.locator('.game-stage')).toHaveAttribute('data-scene-id', '32:703');
     await page.getByRole('button', { name: '게임 시작', exact: true }).first().click();
     for (const id of ['37:2595', '37:2617', '37:2639', '37:2661', '37:2683']) {

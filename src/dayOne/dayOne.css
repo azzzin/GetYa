@@ -1,0 +1,61 @@
+.day-game .visual-layers { position: absolute; inset: 0; background: #fff; }
+.day-art { position: absolute; display: block; object-fit: fill; pointer-events: none; }
+.day-header { position: absolute; inset: 0 0 auto; height: 87px; z-index: 8; background: #0034ad; }
+.day-header::after { content: ''; position: absolute; inset: 0; border: 1px solid #000; pointer-events: none; }
+.day-control { position: absolute; top: 15px; width: 58px; height: 58px; }
+.day-control img, .day-start-button img, .day-art-button img, .day-clock img,
+.day-result-title img, .day-door-caption img, .day-choice img { inset: 0; width: 100%; height: 100%; }
+
+.day-start-button { position: absolute; left: 718px; top: 864px; width: 484px; height: 132px; }
+.day-start-button img { top: -13px; height: 161px; }
+.day-start-hi { transform: scaleX(-1); }
+.day-start-greeting { position: absolute; left: 1614px; top: 562px; font-size: 28px; font-weight: 700; }
+
+.day-clock, .day-result-title { position: absolute; display: grid; place-items: center; font-weight: 700; font-size: 37px; }
+.day-clock { left: 40px; top: 151px; width: 287px; height: 90px; }
+.day-clock span { position: relative; padding-left: 8px; }
+.day-text { position: absolute; display: flex; flex-direction: column; justify-content: center;
+  line-height: 1.7; white-space: pre-line; word-break: keep-all; overflow-wrap: break-word; }
+.day-monologue { position: absolute; display: flex; flex-direction: column;
+  padding: 44px 45px; gap: 8px; }
+.day-monologue-text { position: static; flex: 1 1 0; min-height: 0; }
+.day-monologue .day-monologue-arrow { position: static; align-self: flex-end; flex: 0 0 31px;
+  width: 36px; margin-right: 20px; }
+.day-door { position: absolute; }
+.day-tutorial-lines { position: absolute; font-size: 28px; line-height: 48px; letter-spacing: -1.4px; }
+.day-tutorial-lines strong { font-size: 32px; }
+.day-door-open { opacity: 0; }
+.day-door:is(:hover, :focus-visible) .day-door-open { opacity: 1; }
+.day-door:is(:hover, :focus-visible) .day-door-closed { opacity: 0; }
+.day-door-caption { position: absolute; display: grid; place-items: center; font-size: 28px; font-weight: 700; }
+.day-door-caption span { position: relative; }
+
+.day-advance { position: absolute; z-index: 4; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.day-advance:focus-visible { outline: 5px solid #b9e84c; outline-offset: -7px; }
+.day-choice { position: absolute; display: flex; align-items: center; padding: 0 34px 0 48px; background: none;
+  color: #000; border: 0; text-align: left; cursor: pointer; line-height: 1.15; }
+.day-choice-text { position: relative; width: 100%; height: 54px; display: flex; align-items: center;
+  word-break: keep-all; overflow-wrap: break-word; }
+.day-fitted-content { display: block; width: 100%; flex-shrink: 0; }
+.day-next-arrow { position: absolute; transform: rotate(180deg); pointer-events: none; }
+.day-choice:hover { filter: brightness(.94); }
+.day-choice:active { transform: translateY(2px); }
+.day-choice:focus-visible { outline: 4px solid #0034ad; outline-offset: -8px; color: #0034ad; }
+
+.day-result-title { left: 776px; top: 207px; width: 368px; height: 87px; }
+.day-result-title h1 { position: relative; margin: 0; font: inherit; }
+.day-totals { position: absolute; top: 470px; left: 504px; width: 909px; display: grid;
+  grid-template-columns: repeat(3, 227px); gap: 114px; margin: 0; text-align: center; }
+.day-result-divider { transform: rotate(90deg); }
+.day-totals dt { font-size: 33px; line-height: 48px; }
+.day-totals dd { margin: 42px 0 0; color: #0034ad; font-size: 77px; font-weight: 700; line-height: 48px; }
+.day-art-button { position: absolute; display: grid; place-items: center; color: #000;
+  text-decoration: none; font-weight: 700; font-size: 34px; cursor: pointer; }
+.day-art-button span { position: relative; }
+
+.day-login-field { position: absolute; left: 505px; top: 590px; width: 910px; height: 76px;
+  display: grid; grid-template-columns: 246px 1fr; gap: 44px; align-items: center;
+  padding-left: 48px; background: #fff; border: 5px solid #101735; font-size: 28px; }
+.day-login-field + .day-login-field { top: 685px; }
+.day-login-field input { width: 100%; height: 100%; padding: 0 24px; border: 0; background: #f5f5f5; }
+.day-login-note { position: absolute; top: 803px; width: 100%; text-align: center; color: #fff; font-size: 26px; }

@@ -21,7 +21,13 @@ test('production build loads fonts and game images from a GitHub Pages repositor
   try {
     const failed = [];
     page.on('response', response => { if (response.status() >= 400 && !response.url().endsWith('/favicon.ico')) failed.push(response.url()); });
-    await page.goto(`http://127.0.0.1:${server.address().port}/GetYa/?version=mvp`);
+    const site = `http://127.0.0.1:${server.address().port}/GetYa/`;
+    await page.goto(site);
+    await expect(page.locator('.game-stage')).toHaveAttribute('data-scene-id', '70:549');
+    await page.evaluate(() => Promise.all([...document.images].map(image => image.decode())));
+    expect(await page.evaluate(() => [...document.images].every(image =>
+      new URL(image.src).pathname.startsWith('/GetYa/') && image.naturalWidth > 0))).toBe(true);
+    await page.goto(site + '?version=mvp');
     await page.evaluate(async () => {
       await document.fonts.ready;
       await Promise.all([...document.images].map(image => image.decode()));

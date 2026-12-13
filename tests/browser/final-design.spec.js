@@ -18,7 +18,7 @@ test('final prototype paths reach both endings, including the added fourth caree
   await mkdir('artifacts/final', { recursive: true });
   for (const [topic, choices, ending] of [['진로', 4, '32:2309'], ['친구', 3, '32:2193']]) {
     for (let path = 0; path < 2 ** choices; path++) {
-      await page.goto('/?typing=off');
+      await page.goto('/?version=prototype&typing=off');
       await page.getByRole('button', { name: '게임 시작', exact: true }).first().click();
       for (const id of ['37:2595', '37:2617', '37:2639', '37:2661', '37:2683']) {
         await expect(page.locator('.game-stage')).toHaveAttribute('data-scene-id', id);
@@ -58,7 +58,7 @@ test('final prototype paths reach both endings, including the added fourth caree
 });
 
 test('epilogue, review entry and local review list are interactive without storing passwords', async ({ page }) => {
-  await page.goto('/?typing=off');
+  await page.goto('/?version=prototype&typing=off');
   await page.getByLabel('Username', { exact: true }).fill('  별빛 지구인  ');
   await page.getByLabel('Pw', { exact: true }).fill('do-not-store-this');
   await page.getByRole('button', { name: '게임 시작', exact: true }).first().click();
@@ -115,7 +115,7 @@ test('epilogue, review entry and local review list are interactive without stori
 test('start screen and both doors render, noise automatically clears, no audio is requested', async ({ page }) => {
   const audioRequests = [];
   page.on('request', request => { if (/\.(mp3|wav|ogg)(\?|$)/.test(request.url())) audioRequests.push(request.url()); });
-  await page.goto('/');
+  await page.goto('/?version=prototype');
   await ready(page);
   await page.screenshot({ path: 'artifacts/final/start.png' });
   await page.getByLabel('Username', { exact: true }).fill('테스트 지구인');

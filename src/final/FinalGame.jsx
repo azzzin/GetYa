@@ -46,17 +46,17 @@ function Target({ link, onClick, onHover, disabled }) {
     onClick={onClick} onPointerEnter={onHover} onFocus={onHover} onPointerLeave={() => onHover?.(false)} onBlur={() => onHover?.(false)} />;
 }
 
-export default function FinalGame() {
+export default function FinalGame({ entry, playerName = '', exitReview } = {}) {
   const reviewMode = import.meta.env.DEV || location.pathname.includes('/final-preview/');
   const requested = reviewMode ? new URLSearchParams(location.search).get('scene') : null;
-  const [sceneId, setSceneId] = useState(scenes[requested] ? requested : START);
+  const [sceneId, setSceneId] = useState(() => scenes[entry ?? requested] ? entry ?? requested : START);
   const scene = scenes[sceneId];
   const chapter = chapters.get(sceneId);
   const stage = useRef(null);
   const timer = useRef(null);
   const [viewport, setViewport] = useState({ width: innerWidth, height: innerHeight });
   const scale = Math.min(viewport.width / scene.width, viewport.height / scene.height);
-  const [nickname, setNickname] = useState('');
+  const [nickname, setNickname] = useState(playerName);
   const password = useRef(null);
   const [activeDoor, setActiveDoor] = useState(null);
   const [selecting, setSelecting] = useState(false);
@@ -108,7 +108,7 @@ export default function FinalGame() {
 
   const go = target => { if (scenes[target]) setSceneId(target); };
   const next = () => { if (reveal.typing) reveal.finish(); else if (scene.next) go(scene.next); };
-  const home = () => { clearTimeout(timer.current); timer.current = null; setNickname(''); setPreviewReview(null); go(START); };
+  const home = () => { if (exitReview) return exitReview(true); clearTimeout(timer.current); timer.current = null; setNickname(''); setPreviewReview(null); go(START); };
   const start = () => { if (password.current) password.current.value = ''; go(scene.next); };
   const activate = (link, i) => {
     if (['choice', 'topics'].includes(scene.kind)) {
@@ -117,6 +117,7 @@ export default function FinalGame() {
       timer.current = setTimeout(() => { timer.current = null; go(link.target); }, 180);
     } else {
       if (scene.kind === 'reviews') {
+        if (exitReview && [START, TOPICS].includes(link.target)) return exitReview(link.target === START);
         setPreviewReview(null);
         if (link.target === START) setNickname('');
         setNotice('');
