@@ -10,12 +10,16 @@ import {
 import './dayOne.css';
 
 const ReviewGame = lazy(() => import('../final/FinalGame.jsx'));
+const MAX_BGM_VOLUME = 0.35;
+const VOLUME_KEY = 'get-ya-bgm-volume';
 const music = {
   ...settings.audio,
   bgm: '/audio/pudding-pogo.mp3',
   endingBgm: '/audio/berry-bounce.mp3',
-  effectVolume: 0.30,
-  effects: Object.fromEntries(['start', 'advance', 'choice', 'nya', 'delighted', 'ending']
+  effectVolume: 0.24,
+  effectVolumes: { nya: 0.9, delighted: 0.85, sarcastic: 0.85, shock: 0.7 },
+  effectDucking: { nya: 0.5, delighted: 0.5, sarcastic: 0.6 },
+  effects: Object.fromEntries(['start', 'advance', 'choice', 'nya', 'delighted', 'sarcastic', 'ending', 'shock']
     .map(name => [name, `/audio/sfx/${name}.wav`])),
 };
 const WIDTH = 1920;
@@ -39,6 +43,19 @@ const assets = {
 const stageScale = () => Math.min(innerWidth / WIDTH, innerHeight / HEIGHT);
 const position = ([left, top, width, height]) => ({ left, top, width, height });
 const url = file => assetUrl(file.startsWith('/') ? file : `/assets/day-one/${file}`);
+
+function initialVolume() {
+  try {
+    const saved = localStorage.getItem(VOLUME_KEY);
+    if (saved !== null && Number.isFinite(Number(saved))) return Math.max(0, Math.min(100, Number(saved)));
+  } catch {}
+  return 35;
+}
+
+function interactiveMascot(scene) {
+  return scene.mascot && scene.kind !== 'ending' &&
+    !['7efc6ac25cce914d.svg', '052aa63a043d6ee3.svg'].includes(scene.mascot.file);
+}
 
 function useEndingReveal(id, scene) {
   const [progress, setProgress] = useState({ id, count: 0 });
@@ -66,7 +83,7 @@ function Art({ file, box, className = '', id, style }) {
     style={style ?? (box && position(box))} data-node-id={id} />;
 }
 
-function InteractiveNya({ art, playEffect }) {
+function InteractiveNya({ art, playEffect, emotion = 'neutral' }) {
   const sprite = useRef(null);
   const clicks = useRef(0);
   const reset = useRef(null);
@@ -77,12 +94,12 @@ function InteractiveNya({ art, playEffect }) {
   const react = () => {
     if (reset.current !== null) return;
     clicks.current += 1;
-    const bounce = sprite.current.getAnimations().find(animation => animation.animationName === 'nya-bounce-in');
+    const bounce = sprite.current.getAnimations().find(animation => animation.animationName?.startsWith('nya-'));
     if (bounce) {
       bounce.currentTime = 0;
       bounce.play();
     }
-    playEffect(clicks.current === 5 ? 'delighted' : 'nya');
+    playEffect(clicks.current === 5 ? 'delighted' : emotion === 'sarcastic' ? 'sarcastic' : 'nya');
     if (clicks.current < 5) return;
     setDelighted(true);
     reset.current = setTimeout(() => {
@@ -94,17 +111,27 @@ function InteractiveNya({ art, playEffect }) {
 
   return <button type="button" className="day-nya" style={position(art.box)}
     aria-label="냐냐" onClick={react}>
-    <span ref={sprite} className="day-nya-sprite nya-entrance">
+    <span ref={sprite} className="day-nya-sprite nya-entrance" data-emotion={emotion}>
       <Art file={art.file} id={art.id} className={delighted ? 'day-nya-hidden' : ''} />
       <Art file="nya-delighted.png" className={`day-nya-delighted${delighted ? '' : ' day-nya-hidden'}`} />
     </span>
   </button>;
 }
 
-function Header({ home, sound }) {
+function VolumeControl({ volume, changeVolume }) {
+  return <label className="day-volume-control">
+    <span>배경음악</span>
+    <input type="range" aria-label="배경음악 볼륨" min="0" max="100" step="1" value={volume}
+      onChange={event => changeVolume(Number(event.target.value))} style={{ '--volume': `${volume}%` }} />
+    <span className="day-volume-value">{volume}%</span>
+  </label>;
+}
+
+function Header({ home, sound, volume, changeVolume }) {
   return <header className="day-header">
     <Art file={assets.logo} box={[40, 23, 234, 42.385]} />
     <Art file={assets.logoDetail} box={[52, 31, 211, 34]} />
+    <VolumeControl volume={volume} changeVolume={changeVolume} />
     {[['처음으로', assets.home, 1679, home], ['소리 켜기', assets.sound, 1751, () => sound(true)],
       ['소리 끄기', assets.mute, 1824, () => sound(false)]].map(([label, file, left, action]) =>
       <button key={label} type="button" className="day-control image-button" style={{ left }}
@@ -164,7 +191,7 @@ function Monologue({ scene, canAdvance, visible }) {
 function Start({ scene, nickname, setNickname, begin, playEffect }) {
   return <>
     {scene.decorations.map(art => art.id === '70:569'
-      ? <InteractiveNya key={art.id} art={art} playEffect={playEffect} />
+      ? <InteractiveNya key={art.id} art={art} playEffect={playEffect} emotion="playful" />
       : <Art key={art.id} {...art} />)}
     <Art file={assets.introBubble} box={[1511, 508, 239, 139]} className="day-start-hi" />
     <span className="day-start-greeting">Hi!</span>
@@ -206,7 +233,7 @@ function Tutorial({ scene, choose, playEffect }) {
       <p>{before}<strong>{emphasized}</strong>{after}</p>
       {lines.map(line => <p key={line}>{line}</p>)}
     </div>
-    <InteractiveNya art={scene.mascot} playEffect={playEffect} />
+    <InteractiveNya art={scene.mascot} playEffect={playEffect} emotion="playful" />
     {topics.map((topic, i) => {
       const door = scene.doors[i];
       return <button key={topic.route} type="button" className="day-door image-button"
@@ -238,9 +265,10 @@ function StoryScene({ scene, onChoice, canAdvance, visible, playEffect }) {
       <Art {...picture} style={strokeStyle} />
     </>}
     {scene.time && <div className="day-clock"><Art file={assets.clock} /><span>{scene.time}</span></div>}
-    {scene.mascot && (scene.kind === 'ending' || ['7efc6ac25cce914d.svg', '052aa63a043d6ee3.svg'].includes(scene.mascot.file)
-      ? <Art {...scene.mascot} />
-      : <InteractiveNya art={scene.mascot} playEffect={playEffect} />)}
+    {scene.mascot && (interactiveMascot(scene)
+      ? <InteractiveNya art={scene.mascot} playEffect={playEffect} emotion={scene.emotion} />
+      : <Art {...scene.mascot} className={scene.endingShock ? 'day-ending-shock'
+        : scene.emotion === 'sarcastic' ? 'day-nya-sarcastic' : ''} />)}
     {scene.bubble && <Art {...scene.bubble} />}
     {scene.line && (usesMonologuePanel(scene)
       ? <Monologue scene={scene} canAdvance={canAdvance} visible={visible} />
@@ -295,6 +323,7 @@ export default function DayOne() {
   const [review, setReview] = useState(false);
   const [choices, setChoices] = useState([]);
   const [notice, setNotice] = useState('');
+  const [volume, setVolume] = useState(initialVolume);
   const stage = useRef(null);
   const audio = useRef(null);
   const scene = scenes[id];
@@ -307,10 +336,17 @@ export default function DayOne() {
     return () => removeEventListener('resize', resize);
   }, []);
   useEffect(() => {
-    const player = createGameAudio(music, setNotice);
+    const player = createGameAudio({ ...music, bgmVolume: volume / 100 * MAX_BGM_VOLUME }, setNotice);
     audio.current = player;
     return () => player.dispose();
   }, []);
+  useEffect(() => {
+    audio.current?.setBgmVolume(volume / 100 * MAX_BGM_VOLUME);
+    try { localStorage.setItem(VOLUME_KEY, String(volume)); } catch {}
+  }, [volume]);
+  useEffect(() => {
+    audio.current?.setEnding(scene.kind === 'ending');
+  }, [scene]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 3600);
@@ -335,8 +371,13 @@ export default function DayOne() {
   const playEffect = name => audio.current?.effect(name);
   const move = (target, effect = 'advance') => {
     if (!target) return;
-    audio.current?.setEnding(scenes[target].kind === 'ending');
-    playEffect(effect);
+    const next = scenes[target];
+    audio.current?.setEnding(next.kind === 'ending');
+    if (next.kind === 'ending' && !audio.current?.isEnabled()) audio.current?.start();
+    if (next.endingShock) playEffect('shock');
+    else if (next.emotion === 'sarcastic') playEffect('sarcastic');
+    else if (effect === 'advance' && interactiveMascot(next) && next.kind !== 'choice') playEffect('nya');
+    else playEffect(effect);
     setId(target);
   };
   const replay = () => { setReview(false); setChoices([]); move(TOPICS); };
@@ -355,6 +396,7 @@ export default function DayOne() {
   const canAdvance = scene.next != null && !scene.choices && !['start', 'topics'].includes(scene.kind);
   const advance = () => {
     if (reveal.typing) {
+      if (!audio.current?.isEnabled()) audio.current?.start();
       playEffect('advance');
       reveal.finish();
     }
@@ -374,7 +416,8 @@ export default function DayOne() {
   };
 
   if (review) return <Suspense fallback={null}>
-    <ReviewGame entry="32:905" playerName={nickname} exitReview={toStart => toStart ? home() : replay()} />
+    <ReviewGame entry="32:905" playerName={nickname} exitReview={toStart => toStart ? home() : replay()}
+      soundControl={sound} audioControl={<VolumeControl volume={volume} changeVolume={setVolume} />} />
   </Suspense>;
 
   return <main className="game-shell final-game day-game">
@@ -400,7 +443,9 @@ export default function DayOne() {
               <span aria-hidden="true" className="pixel-next-arrow day-next-arrow" style={position(marker)} />}
           </button>}
         </div>
-        {scene.header !== false && <Header home={home} sound={sound} />}
+        {scene.header !== false
+          ? <Header home={home} sound={sound} volume={volume} changeVolume={setVolume} />
+          : <div className="day-opening-volume"><VolumeControl volume={volume} changeVolume={setVolume} /></div>}
       </section>
     </div>
     {notice && <div className="notice" role="status">{notice}</div>}

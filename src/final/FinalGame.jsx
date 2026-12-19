@@ -46,7 +46,7 @@ function Target({ link, onClick, onHover, disabled }) {
     onClick={onClick} onPointerEnter={onHover} onFocus={onHover} onPointerLeave={() => onHover?.(false)} onBlur={() => onHover?.(false)} />;
 }
 
-export default function FinalGame({ entry, playerName = '', exitReview } = {}) {
+export default function FinalGame({ entry, playerName = '', exitReview, soundControl, audioControl } = {}) {
   const reviewMode = import.meta.env.DEV || location.pathname.includes('/final-preview/');
   const requested = reviewMode ? new URLSearchParams(location.search).get('scene') : null;
   const [sceneId, setSceneId] = useState(() => scenes[entry ?? requested] ? entry ?? requested : START);
@@ -153,7 +153,7 @@ export default function FinalGame({ entry, playerName = '', exitReview } = {}) {
     if (event.target !== stage.current || event.repeat || !['Enter', ' '].includes(event.key)) return;
     if (scene.next || reveal.typing) { event.preventDefault(); next(); }
   };
-  const sound = () => setNotice('음악과 효과음은 아직 연결되지 않았습니다.');
+  const sound = soundControl ?? (() => setNotice('음악과 효과음은 아직 연결되지 않았습니다.'));
   const buttonLinks = scene.links.filter(link => link.id !== scene.id && (!scene.next || link.label));
 
   return <main className="game-shell final-game">
@@ -165,6 +165,7 @@ export default function FinalGame({ entry, playerName = '', exitReview } = {}) {
           actions={{ home, sound, start, assetError: () => setNotice('이미지를 불러오지 못했습니다.') }} />}</div>
 
         <GameLogo />
+        {audioControl}
         {chapter && <div className="final-chapter pixel-progress" aria-label={`챕터 ${chapter}`}>1/{chapter}</div>}
 
         {scene.next && !['start', 'noise', 'warning'].includes(scene.kind) &&

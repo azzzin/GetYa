@@ -6,15 +6,30 @@ export function createGameAudio(config, report) {
   const effects = new Map();
   const effectFiles = { click: config.click, ...config.effects };
   let track = config.bgm;
+  let bgmVolume = config.bgmVolume;
+  let effectAttenuation = 1;
+  let effectSequence = 0;
   const configured = Boolean(config.bgm || Object.values(effectFiles).some(Boolean));
   let enabled = configured;
   let started = false;
+
+  function updateBgmVolume() {
+    if (bgm) bgm.volume = bgmVolume * effectAttenuation;
+  }
+
+  function stopEffect() {
+    effectSequence += 1;
+    playingEffect?.pause();
+    playingEffect = undefined;
+    effectAttenuation = 1;
+    updateBgmVolume();
+  }
 
   function prepare() {
     if (track && !bgm) {
       bgm = new Audio(assetUrl(track));
       bgm.loop = true;
-      bgm.volume = config.bgmVolume;
+      updateBgmVolume();
       bgm.addEventListener('error', () => report('배경음악 파일을 불러오지 못했습니다.'));
     }
   }
@@ -30,7 +45,7 @@ export function createGameAudio(config, report) {
   function visibilityChanged() {
     if (document.hidden) {
       bgm?.pause();
-      playingEffect?.pause();
+      stopEffect();
     }
     else void playBgm();
   }
@@ -41,13 +56,20 @@ export function createGameAudio(config, report) {
     if (!enabled || document.hidden || !file) return;
     if (!effects.has(name)) {
       const player = new Audio(assetUrl(file));
-      player.volume = config.effectVolume ?? config.clickVolume;
+      player.volume = config.effectVolumes?.[name] ?? config.effectVolume ?? config.clickVolume;
+      player.addEventListener('ended', () => {
+        if (player === playingEffect) stopEffect();
+      });
       effects.set(name, player);
     }
-    playingEffect?.pause();
+    stopEffect();
+    const sequence = effectSequence;
     playingEffect = effects.get(name);
+    effectAttenuation = config.effectDucking?.[name] ?? 1;
+    updateBgmVolume();
     playingEffect.currentTime = 0;
     void playingEffect.play().catch(error => {
+      if (sequence === effectSequence) stopEffect();
       if (error.name !== 'AbortError') report('효과음을 재생하지 못했습니다.');
     });
   }
@@ -68,6 +90,10 @@ export function createGameAudio(config, report) {
         void playBgm();
       }
     },
+    setBgmVolume(value) {
+      bgmVolume = Math.max(0, Math.min(1, value));
+      updateBgmVolume();
+    },
     setEnabled(value) {
       if (!configured) {
         report('배경음악과 효과음은 준비 중입니다. 현재는 무음으로 플레이할 수 있어요.');
@@ -76,14 +102,14 @@ export function createGameAudio(config, report) {
       prepare();
       enabled = value;
       if (enabled) void playBgm();
-      else { bgm?.pause(); playingEffect?.pause(); }
+      else { bgm?.pause(); stopEffect(); }
       return enabled;
     },
     effect,
     click: () => effect('click'),
     dispose() {
       document.removeEventListener('visibilitychange', visibilityChanged);
-      bgm?.pause(); playingEffect?.pause();
+      bgm?.pause(); stopEffect();
       bgm = undefined; playingEffect = undefined;
       effects.clear();
     },

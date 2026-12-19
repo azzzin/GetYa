@@ -6,9 +6,77 @@
 .day-nya-sprite img { top: 0; left: 0; width: 100%; height: 100%; }
 .day-nya-sprite .day-nya-delighted { left: 50%; width: 130.87%; transform: translateX(-50%); }
 .day-nya-hidden { visibility: hidden; }
+.day-nya-sprite[data-emotion="playful"] { animation: nya-playful 640ms ease-out both; }
+.day-nya-sprite[data-emotion="confident"] { animation: nya-confident 560ms ease-out both; }
+.day-nya-sprite[data-emotion="thoughtful"] { animation: nya-thoughtful 760ms ease-in-out both; }
+.day-nya-sprite[data-emotion="surprised"] { animation: nya-surprised 510ms ease-out both; }
+.day-nya-sprite[data-emotion="sarcastic"], .day-nya-sarcastic {
+  transform-origin: center bottom;
+  animation: nya-sarcastic 980ms ease-in-out both;
+}
+@keyframes nya-sarcastic {
+  0%, 100% { transform: none; }
+  10% { transform: rotate(-9deg) scale(1.035, .98); }
+  20%, 42%, 65% { transform: translateX(-3px) rotate(-11deg) scale(1.06, .94); }
+  30%, 52%, 82% { transform: translateX(2px) rotate(-7deg) scale(1.025, 1); }
+  90% { transform: rotate(-6deg); }
+}
+@keyframes nya-playful {
+  0%, 100% { transform: none; }
+  17% { transform: translateY(-33px) rotate(-7deg) scale(.94, 1.08); }
+  37% { transform: translateY(0) rotate(3deg) scale(1.1, .9); }
+  58% { transform: translateY(-17px) rotate(6deg) scale(.97, 1.04); }
+  80% { transform: translateY(0) rotate(-3deg); }
+}
+@keyframes nya-confident {
+  0%, 100% { transform: none; }
+  24% { transform: scale(1.08, .93) rotate(-5deg); }
+  53% { transform: translateY(-16px) scale(.97, 1.14) rotate(4deg); }
+  79% { transform: scale(1.04, .96); }
+}
+@keyframes nya-thoughtful {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(-7deg) scale(1.02, .96); }
+  63% { transform: rotate(3deg) scale(.99, .98); }
+}
+@keyframes nya-surprised {
+  0%, 100% { transform: none; }
+  15% { transform: scale(1.13, .84); }
+  36% { transform: translateY(-48px) scale(.92, 1.15); }
+  68% { transform: scale(1.1, .91); }
+  85% { transform: translateY(-6px); }
+}
+.day-ending-shock { animation: nya-ending-shock 620ms cubic-bezier(.16,.7,.2,1) both; }
+@keyframes nya-ending-shock {
+  0% { transform: translate(-668px, 214px) scale(.256); }
+  12% { transform: translate(-668px, 214px) scale(.256); }
+  36% { transform: translate(12px, -12px) scale(1.055); }
+  47% { transform: translate(-15px, 8px) scale(1.015); }
+  59% { transform: translate(10px, -6px) scale(1.005); }
+  71% { transform: translate(-6px, 3px); }
+  83% { transform: translate(3px, -1px); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .day-nya-sprite[data-emotion], .day-nya-sarcastic, .day-ending-shock { animation: none; }
+}
 .day-header { position: absolute; inset: 0 0 auto; height: 87px; z-index: 8; background: #0034ad; }
 .day-header::after { content: ''; position: absolute; inset: 0; border: 1px solid #000; pointer-events: none; }
 .day-control { position: absolute; top: 15px; width: 58px; height: 58px; }
+.day-volume-control { position: absolute; z-index: 12; right: 264px; top: 15px; height: 57px;
+  display: flex; align-items: center; gap: 16px; padding: 0 12px; color: #fff;
+  font-size: 24px; white-space: nowrap; }
+.day-volume-value { min-width: 65px; text-align: right; font-variant-numeric: tabular-nums; }
+.day-volume-control input { appearance: none; -webkit-appearance: none; width: 215px; height: 18px;
+  margin: 0; border: 3px solid #111; border-radius: 0; cursor: pointer;
+  background: linear-gradient(to right, #b9e84c 0 var(--volume), #e1e1e1 var(--volume) 100%); }
+.day-volume-control input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none;
+  width: 24px; height: 32px; border: 3px solid #111; border-radius: 0; background: #fff; box-shadow: inset -4px -4px #b5b5b5; }
+.day-volume-control input::-moz-range-thumb { width: 18px; height: 26px; border: 3px solid #111;
+  border-radius: 0; background: #fff; box-shadow: inset -4px -4px #b5b5b5; }
+.day-volume-control input:focus-visible { outline: 4px solid #b9e84c; outline-offset: 6px; }
+.day-opening-volume { position: absolute; right: 0; top: 0; z-index: 8; }
+.day-opening-volume .day-volume-control { right: 30px; background: #0034ad; border: 2px solid #111; }
 .day-control img, .day-start-button img, .day-art-button img, .day-clock img,
 .day-result-title img, .day-door-caption img, .day-choice img { inset: 0; width: 100%; height: 100%; }
 

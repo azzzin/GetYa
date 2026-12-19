@@ -47,7 +47,7 @@ export default function FinalLayers({ layer, scene, activeDoor, actions, reveal 
       <img className="interactive-door-image" style={alignedDoorImage(pair, open)} src={assetUrl(open ? pair.open : pair.closed)} alt="" />
     </div>;
   }
-  const action = name === 'home 1' ? actions.home : name === 'sound 1' || name === 'sound X 1' ? actions.sound
+  const action = name === 'home 1' ? actions.home : name === 'sound 1' ? () => actions.sound(true) : name === 'sound X 1' ? () => actions.sound(false)
     : name === 'start 2 1' ? actions.start : null;
   if (tag === 'img') {
     props.src = assetUrl(props.src);
