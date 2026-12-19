@@ -106,9 +106,10 @@
 
 .day-advance { position: absolute; z-index: 4; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; }
 .day-advance:focus-visible { outline: 5px solid #b9e84c; outline-offset: -7px; }
-.day-choice { position: absolute; display: flex; align-items: center; padding: 0 34px 0 48px; background: none;
+.day-choice { position: absolute; display: flex; align-items: center; gap: 18px; padding: 0 34px 0 56px; background: none;
   color: #000; border: 0; text-align: left; cursor: pointer; line-height: 1.15; }
-.day-choice-text { position: relative; width: 100%; height: 54px; display: flex; align-items: center;
+.day-choice-arrow { position: relative; flex: 0 0 25px; height: 21px; transform: rotate(90deg); }
+.day-choice-text { position: relative; flex: 1; min-width: 0; height: 54px; display: flex; align-items: center;
   word-break: keep-all; overflow-wrap: break-word; }
 .day-fitted-content { display: block; width: 100%; flex-shrink: 0; }
 .day-unrevealed { visibility: hidden; }

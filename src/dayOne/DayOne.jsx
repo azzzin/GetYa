@@ -278,6 +278,7 @@ function StoryScene({ scene, onChoice, canAdvance, visible, playEffect }) {
         style={position(choice.box)} data-choice-type={choice.type}
         onClick={() => onChoice(choice, scene.next)}>
         <Art file={choice.file} />
+        <span aria-hidden="true" className="pixel-next-arrow day-choice-arrow" />
         <FittedText className="day-choice-text" size={choice.size}>{choice.text}</FittedText>
       </button>)}
     </div>}
